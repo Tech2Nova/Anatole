@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="/favicons/apple-touch-icon.png">
+<title>写动态</title>
+<style>
+  :root {
+    --bg: #f2f2f7; --card: #ffffff; --text: #1c1c1e; --sub: #8e8e93;
+    --accent: #07c160; --danger: #fa5151; --line: #e5e5ea;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #111114; --card: #1c1c1e; --text: #f2f2f7; --sub: #8e8e93; --line: #2c2c2e; }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.6 -apple-system, "PingFang SC", "Helvetica Neue", sans-serif; }
+  .topbar {
+    position: sticky; top: 0; z-index: 20; display: flex; align-items: center;
+    justify-content: space-between; gap: 12px;
+    padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+    padding-top: calc(env(safe-area-inset-top) + 10px);
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar h1 { font-size: 17px; margin: 0; font-weight: 600; }
+  .btn { border: 0; border-radius: 8px; padding: 8px 16px; font-size: 15px; cursor: pointer; }
+  .btn-ghost { background: transparent; color: var(--text); }
+  .btn-primary { background: var(--accent); color: #fff; font-weight: 600; min-width: 72px; }
+  .btn-primary:disabled { opacity: .45; }
+  main { max-width: 640px; margin: 0 auto; padding: 12px 12px calc(env(safe-area-inset-bottom) + 32px); }
+  .card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+  textarea {
+    width: 100%; min-height: 120px; border: 0; outline: 0; resize: none;
+    background: transparent; color: var(--text); font: inherit; line-height: 1.7;
+  }
+  textarea::placeholder { color: var(--sub); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+  .cell { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden;
+    background: var(--line); }
+  .cell img, .cell video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cell .del {
+    position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; border: 0;
+    border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 14px;
+    line-height: 22px; text-align: center; cursor: pointer;
+  }
+  .cell .badge {
+    position: absolute; left: 4px; bottom: 4px; background: rgba(0,0,0,.55); color: #fff;
+    font-size: 10px; padding: 1px 6px; border-radius: 6px;
+  }
+  .add {
+    aspect-ratio: 1; border: 1.5px dashed var(--sub); border-radius: 10px;
+    background: transparent; color: var(--sub); font-size: 28px; cursor: pointer;
+  }
+  .add:active { opacity: .6; }
+  details { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 2px; }
+  summary { color: var(--sub); font-size: 14px; cursor: pointer; }
+  .field { margin-top: 12px; }
+  .field label { display: block; font-size: 13px; color: var(--sub); margin-bottom: 6px; }
+  .field input[type=text] {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+    background: transparent; color: var(--text); font: inherit; outline: none;
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    border: 1px solid var(--line); background: transparent; color: var(--text);
+    border-radius: 999px; padding: 6px 14px; font-size: 14px; cursor: pointer;
+  }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .hint { color: var(--sub); font-size: 12px; margin: 4px 4px 0; }
+  .status { min-height: 22px; margin: 10px 4px; font-size: 14px; color: var(--sub); }
+  .status a { color: var(--accent); }
+  .status.err { color: var(--danger); }
+  /* 密码弹层 */
+  .modal {
+    position: fixed; inset: 0; z-index: 50; display: none;
+    background: rgba(0,0,0,.45); align-items: center; justify-content: center; padding: 24px;
+  }
+  .modal.show { display: flex; }
+  .modal-box {
+    background: var(--card); border-radius: 16px; padding: 22px; width: 100%; max-width: 340px;
+  }
+  .modal-box h2 { margin: 0 0 14px; font-size: 17px; }
+  .modal-box input {
+    width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    font: inherit; background: transparent; color: var(--text); outline: none;
+  }
+  .modal-box .btn { width: 100%; margin-top: 14px; padding: 12px; font-size: 16px; }
+  .modal-err { color: var(--danger); font-size: 13px; min-height: 18px; margin: 8px 0 0; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <button class="btn btn-ghost" id="btnCancel">取消</button>
+  <h1>写动态</h1>
+  <button class="btn btn-primary" id="btnPublish" disabled>发布</button>
+</header>
+
+<main>
+  <section class="card">
+    <textarea id="text" placeholder="这一刻的想法..."></textarea>
+    <div class="grid" id="grid"></div>
+    <input type="file" id="file" accept="image/*,video/*" multiple hidden>
+
+    <details>
+      <summary>更多设置</summary>
+      <div class="field">
+        <label>标题（留空自动取正文前 20 字）</label>
+        <input type="text" id="title" placeholder="可不填">
+      </div>
+      <div class="field">
+        <label>分类</label>
+        <div class="chips" id="cats">
+          <button type="button" class="chip on" data-cat="动态">动态</button>
+          <button type="button" class="chip" data-cat="旅行">旅行</button>
+          <button type="button" class="chip" data-cat="思考">思考</button>
+          <button type="button" class="chip" data-cat="技术">技术</button>
+          <button type="button" class="chip" data-cat="生活">生活</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>视频链接（B 站等外链，直接嵌入播放器）</label>
+        <input type="text" id="videoUrl" placeholder="https://www.bilibili.com/video/BV...">
+      </div>
+    </details>
+  </section>
+
+  <p class="hint">📷 图片/视频按原样保存，不做压缩；单个文件超过 4MB 时会自动分片上传。</p>
+  <p class="status" id="status"></p>
+</main>
+
+<div class="modal" id="gate">
+  <div class="modal-box">
+    <h2>输入发布密码</h2>
+    <input type="password" id="password" placeholder="仅站长可发布" autocomplete="current-password">
+    <button class="btn btn-primary" id="btnLogin">进入</button>
+    <p class="modal-err" id="gateErr"></p>
+  </div>
+</div>
+
+<script>
+(function () {
+  var MAX_FILES = 9;
+  var CHUNK = 4 * 1024 * 1024;
+
+  var $ = function (id) { return document.getElementById(id); };
+  var textEl = $("text"), gridEl = $("grid"), fileEl = $("file");
+  var publishBtn = $("btnPublish"), statusEl = $("status");
+  var items = []; // {file, name, type, url}
+  var busy = false;
+
+  /* ---------- 登录 ---------- */
+  function checkAuth() {
+    return fetch("/api/login").then(function (r) { return r.json(); })
+      .then(function (d) { return !!d.ok; })
+      .catch(function () { return false; });
+  }
+  function showGate() { $("gate").classList.add("show"); $("password").focus(); }
+  function hideGate() { $("gate").classList.remove("show"); $("gateErr").textContent = ""; }
+
+  $("btnLogin").addEventListener("click", function () {
+    var pw = $("password").value;
+    if (!pw) return;
+    fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password: pw })
+    }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+      .then(function (x) {
+        if (x.ok) { hideGate(); refreshPublish(); }
+        else { $("gateErr").textContent = x.d.error || "密码错误"; }
+      }).catch(function () { $("gateErr").textContent = "网络错误"; });
+  });
+  $("password").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") $("btnLogin").click();
+  });
+
+  function refreshPublish() {
+    publishBtn.disabled = busy || (items.length === 0 && !textEl.value.trim() && !$("videoUrl").value.trim());
+  }
+
+  /* ---------- 草稿 ---------- */
+  var DRAFT = "compose_draft_v1";
+  function saveDraft() {
+    try {
+      localStorage.setItem(DRAFT, JSON.stringify({
+        text: textEl.value,
+        title: $("title").value,
+        videoUrl: $("videoUrl").value
+      }));
+    } catch (e) {}
+  }
+  function loadDraft() {
+    try {
+      var d = JSON.parse(localStorage.getItem(DRAFT) || "null");
+      if (d) {
+        textEl.value = d.text || "";
+        $("title").value = d.title || "";
+        $("videoUrl").value = d.videoUrl || "";
+      }
+    } catch (e) {}
+  }
+
+  /* ---------- 选图 ---------- */
+  function renderGrid() {
+    gridEl.innerHTML = "";
+    items.forEach(function (it, i) {
+      var cell = document.createElement("div");
+      cell.className = "cell";
+      var media;
+      if (it.type.indexOf("video/") === 0) {
+        media = document.createElement("video");
+        media.src = it.url; media.muted = true; media.playsInline = true;
+      } else {
+        media = document.createElement("img");
+        media.src = it.url;
+      }
+      cell.appendChild(media);
+      if (it.type.indexOf("video/") === 0) {
+        var b = document.createElement("span");
+        b.className = "badge"; b.textContent = "视频";
+        cell.appendChild(b);
+      }
+      var del = document.createElement("button");
+      del.className = "del"; del.type = "button"; del.textContent = "×";
+      del.addEventListener("click", function () {
+        URL.revokeObjectURL(items[i].url);
+        items.splice(i, 1);
+        renderGrid(); refreshPublish();
+      });
+      cell.appendChild(del);
+      gridEl.appendChild(cell);
+    });
+    if (items.length < MAX_FILES) {
+      var add = document.createElement("button");
+      add.className = "add"; add.type = "button"; add.textContent = "+";
+      add.addEventListener("click", function () { fileEl.click(); });
+      gridEl.appendChild(add);
+    }
+    refreshPublish();
+  }
+
+  fileEl.addEventListener("change", function () {
+    var files = Array.prototype.slice.call(fileEl.files || []);
+    fileEl.value = "";
+    files.forEach(function (f) {
+      if (items.length >= MAX_FILES) return;
+      items.push({ file: f, name: f.name, type: f.type || "image/jpeg", url: URL.createObjectURL(f) });
+    });
+    renderGrid();
+  });
+
+  /* ---------- 发布 ---------- */
+  function setStatus(msg, cls) {
+    statusEl.className = "status" + (cls ? " " + cls : "");
+    statusEl.innerHTML = msg;
+  }
+
+  function uploadOne(file, name, onProgress) {
+    var total = Math.max(1, Math.ceil(file.size / CHUNK));
+    var chain = Promise.resolve([]);
+    var shas = [];
+    for (var i = 0; i < total; i++) {
+      (function (idx) {
+        chain = chain.then(function () {
+          var start = idx * CHUNK, end = Math.min(file.size, start + CHUNK);
+          var blob = file.slice(start, end);
+          onProgress(idx + 1, total);
+          return fetch("/api/upload?filename=" + encodeURIComponent(name) +
+            "&index=" + idx + "&total=" + total, {
+            method: "POST",
+            headers: { "Content-Type": "application/octet-stream" },
+            body: blob
+          }).then(function (r) {
+            return r.json().then(function (d) {
+              if (!r.ok) throw new Error(d.error || "上传失败");
+              shas.push(d.sha);
+            });
+          });
+        });
+      })(i);
+    }
+    return chain.then(function () { return shas; });
+  }
+
+  function pollOnline(path) {
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries++;
+      fetch(path, { cache: "no-store" })
+        .then(function (r) {
+          if (r.ok) {
+            clearInterval(timer);
+            setStatus('🎉 已上线：<a href="' + path + '">' + path + "</a>");
+            return;
+          }
+          if (tries >= 40) { clearInterval(timer); setStatus("部署时间较长，稍后可在文章列表查看"); }
+        })
+        .catch(function () {
+          if (tries >= 40) { clearInterval(timer); setStatus("部署时间较长，稍后可在文章列表查看"); }
+        });
+    }, 15000);
+  }
+
+  publishBtn.addEventListener("click", function () {
+    if (busy) return;
+    var text = textEl.value.trim();
+    var videoUrl = $("videoUrl").value.trim();
+    if (!text && items.length === 0 && !videoUrl) return;
+
+    busy = true; publishBtn.disabled = true;
+    setStatus("准备上传…");
+
+    var done = 0;
+    var fileMeta = [];
+    var chain = Promise.resolve();
+
+    items.forEach(function (it) {
+      chain = chain.then(function () {
+        setStatus("上传中 " + (done + 1) + "/" + items.length + "：缩略图 " + it.name);
+        return uploadOne(it.file, it.name, function (cur, total) {
+          setStatus("上传中 " + (done + 1) + "/" + items.length +
+            "：" + it.name + "（分片 " + cur + "/" + total + "）");
+        }).then(function (shas) {
+          fileMeta.push({ name: it.name, type: it.type, chunks: shas });
+          done++;
+        });
+      });
+    });
+
+    chain.then(function () {
+      setStatus("写入仓库…");
+      var cats = [];
+      document.querySelectorAll(".chip.on").forEach(function (c) { cats.push(c.dataset.cat); });
+      return fetch("/api/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: $("title").value.trim(),
+          content: text,
+          categories: cats.length ? cats : ["动态"],
+          files: fileMeta,
+          videoUrl: videoUrl
+        })
+      }).then(function (r) {
+        return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "发布失败"); return d; });
+      });
+    }).then(function (d) {
+      localStorage.removeItem(DRAFT);
+      setStatus("✅ 已提交，网站部署中（约 1~3 分钟）…");
+      pollOnline(d.path);
+      // 重置编辑器
+      textEl.value = ""; $("title").value = "";
+      items.forEach(function (it) { URL.revokeObjectURL(it.url); });
+      items = []; renderGrid();
+    }).catch(function (e) {
+      setStatus("❌ " + (e.message || "发布失败，请重试"), "err");
+    }).then(function () {
+      busy = false; refreshPublish();
+    });
+  });
+
+  /* ---------- 其它交互 ---------- */
+  $("btnCancel").addEventListener("click", function () {
+    if (busy) return;
+    if (textEl.value.trim() || items.length) {
+      if (!confirm("放弃这条动态？")) return;
+    }
+    localStorage.removeItem(DRAFT);
+    textEl.value = ""; $("title").value = ""; $("videoUrl").value = "";
+    items.forEach(function (it) { URL.revokeObjectURL(it.url); });
+    items = []; renderGrid(); setStatus("");
+  });
+
+  document.querySelectorAll(".chip").forEach(function (c) {
+    c.addEventListener("click", function () {
+      c.classList.toggle("on");
+      saveDraft(); refreshPublish();
+    });
+  });
+
+  textEl.addEventListener("input", function () {
+    textEl.style.height = "auto";
+    textEl.style.height = Math.min(textEl.scrollHeight, 400) + "px";
+    saveDraft(); refreshPublish();
+  });
+  $("title").addEventListener("input", function () { saveDraft(); });
+  $("videoUrl").addEventListener("input", function () { saveDraft(); refreshPublish(); });
+
+  /* ---------- 初始化 ---------- */
+  loadDraft();
+  renderGrid();
+  refreshPublish();
+  checkAuth().then(function (ok) { if (!ok) showGate(); });
+})();
+</script>
+</body>
+</html>

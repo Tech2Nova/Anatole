@@ -60,6 +60,12 @@
   identifier = "work"
   url = "/en/work/"
 
+  [[main]]
+  name = "Compose"
+  weight = 700
+  identifier = "compose"
+  url = "/compose/"
+
   [[footer]]
   name = "imprint"
   weight = 1

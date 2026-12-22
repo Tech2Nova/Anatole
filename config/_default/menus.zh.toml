@@ -62,6 +62,12 @@ weight = 600
 identifier = "work"
 url = "/work/"
 
+[[main]]
+name = "写动态"
+weight = 700
+identifier = "compose"
+url = "/compose/"
+
 [[footer]]
 name = "法律声明"
 weight = 1
