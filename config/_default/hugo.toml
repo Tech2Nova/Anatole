@@ -42,6 +42,10 @@ enable = true
     series = "series"
     tag = "tags"
 
+# /index.json 供手机「管理」列表使用
+[outputs]
+    home = ["html", "rss", "json"]
+
 [related]
   includeNewer = true
   threshold = 80

@@ -137,6 +137,20 @@ async function createBlob(base64Content) {
   return data.sha;
 }
 
+// 获取原始文本内容（如 markdown 源文件）
+async function ghRaw(path) {
+  const res = await fetch("https://api.github.com" + path, {
+    headers: { ...githubHeaders(), Accept: "application/vnd.github.raw" },
+  });
+  const text = await res.text();
+  if (!res.ok) {
+    const err = new Error("GitHub API " + res.status + ": " + text);
+    err.status = res.status;
+    throw err;
+  }
+  return text;
+}
+
 // 读取 blob 内容（分块合并用）
 async function getBlobBuffer(sha) {
   const data = await gh("/repos/" + REPO + "/git/blobs/" + sha);
@@ -155,6 +169,7 @@ module.exports = {
   safeFileName,
   readRawBody,
   gh,
+  ghRaw,
   createBlob,
   getBlobBuffer,
 };

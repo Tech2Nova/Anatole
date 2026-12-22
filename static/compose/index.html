@@ -23,7 +23,6 @@
     position: sticky; top: 0; z-index: 20; display: flex; align-items: center;
     justify-content: space-between; gap: 12px;
     padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
-    padding-top: calc(env(safe-area-inset-top) + 10px);
     background: color-mix(in srgb, var(--bg) 88%, transparent);
     backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--line);
@@ -34,6 +33,10 @@
   .btn-primary { background: var(--accent); color: #fff; font-weight: 600; min-width: 72px; }
   .btn-primary:disabled { opacity: .45; }
   main { max-width: 640px; margin: 0 auto; padding: 12px 12px calc(env(safe-area-inset-bottom) + 32px); }
+  .tabs { display: flex; gap: 0; background: var(--line); border-radius: 10px; padding: 3px; margin-bottom: 12px; }
+  .tab { flex: 1; border: 0; background: transparent; color: var(--sub); padding: 8px;
+    border-radius: 8px; font-size: 15px; cursor: pointer; }
+  .tab.on { background: var(--card); color: var(--text); font-weight: 600; }
   .card { background: var(--card); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
   textarea {
     width: 100%; min-height: 120px; border: 0; outline: 0; resize: none;
@@ -76,6 +79,33 @@
   .status { min-height: 22px; margin: 10px 4px; font-size: 14px; color: var(--sub); }
   .status a { color: var(--accent); }
   .status.err { color: var(--danger); }
+  /* 编辑横幅 */
+  .edit-banner {
+    display: none; align-items: center; justify-content: space-between; gap: 8px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--card));
+    border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line));
+    border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; font-size: 14px;
+  }
+  .edit-banner.show { display: flex; }
+  .edit-banner button { border: 0; background: transparent; color: var(--accent);
+    font-size: 14px; cursor: pointer; white-space: nowrap; }
+  /* 管理列表 */
+  .post-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 4px; border-bottom: 1px solid var(--line);
+  }
+  .post-item:last-child { border-bottom: 0; }
+  .post-info { min-width: 0; }
+  .post-title { font-size: 15px; font-weight: 600; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
+  .post-meta { font-size: 12px; color: var(--sub); margin-top: 2px; }
+  .post-actions { display: flex; gap: 6px; flex-shrink: 0; }
+  .post-actions button {
+    border: 1px solid var(--line); background: transparent; color: var(--text);
+    border-radius: 8px; padding: 5px 12px; font-size: 13px; cursor: pointer;
+  }
+  .post-actions button.danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--line)); }
+  .empty { color: var(--sub); text-align: center; padding: 32px 0; font-size: 14px; }
   /* 密码弹层 */
   .modal {
     position: fixed; inset: 0; z-index: 50; display: none;
@@ -98,41 +128,66 @@
 
 <header class="topbar">
   <button class="btn btn-ghost" id="btnCancel">取消</button>
-  <h1>写动态</h1>
+  <h1 id="pageTitle">写动态</h1>
   <button class="btn btn-primary" id="btnPublish" disabled>发布</button>
 </header>
 
 <main>
-  <section class="card">
-    <textarea id="text" placeholder="这一刻的想法..."></textarea>
-    <div class="grid" id="grid"></div>
-    <input type="file" id="file" accept="image/*,video/*" multiple hidden>
+  <div class="tabs">
+    <button class="tab on" data-view="compose">写动态</button>
+    <button class="tab" data-view="manage">管理</button>
+  </div>
 
-    <details>
-      <summary>更多设置</summary>
-      <div class="field">
-        <label>标题（留空自动取正文前 20 字）</label>
-        <input type="text" id="title" placeholder="可不填">
-      </div>
-      <div class="field">
-        <label>分类</label>
-        <div class="chips" id="cats">
-          <button type="button" class="chip on" data-cat="动态">动态</button>
-          <button type="button" class="chip" data-cat="旅行">旅行</button>
-          <button type="button" class="chip" data-cat="思考">思考</button>
-          <button type="button" class="chip" data-cat="技术">技术</button>
-          <button type="button" class="chip" data-cat="生活">生活</button>
+  <!-- ========== 创作 / 编辑 ========== -->
+  <section id="viewCompose">
+    <div class="edit-banner" id="editBanner">
+      <span>✏️ 正在修改《<b id="editName"></b>》</span>
+      <button type="button" id="btnExitEdit">取消修改</button>
+    </div>
+
+    <section class="card">
+      <textarea id="text" placeholder="这一刻的想法..."></textarea>
+      <div class="grid" id="grid"></div>
+      <input type="file" id="file" accept="image/*,video/*" multiple hidden>
+
+      <div class="grid" id="existingGrid" style="display:none"></div>
+      <p class="hint" id="existingHint" style="display:none">已有配图（点 × 删除该图并移除正文引用）</p>
+
+      <details>
+        <summary>更多设置</summary>
+        <div class="field">
+          <label>标题（留空自动取正文前 20 字）</label>
+          <input type="text" id="title" placeholder="可不填">
         </div>
-      </div>
-      <div class="field">
-        <label>视频链接（B 站等外链，直接嵌入播放器）</label>
-        <input type="text" id="videoUrl" placeholder="https://www.bilibili.com/video/BV...">
-      </div>
-    </details>
+        <div class="field">
+          <label>分类</label>
+          <div class="chips" id="cats">
+            <button type="button" class="chip on" data-cat="动态">动态</button>
+            <button type="button" class="chip" data-cat="旅行">旅行</button>
+            <button type="button" class="chip" data-cat="思考">思考</button>
+            <button type="button" class="chip" data-cat="技术">技术</button>
+            <button type="button" class="chip" data-cat="生活">生活</button>
+          </div>
+        </div>
+        <div class="field">
+          <label>视频链接（B 站等外链，直接嵌入播放器）</label>
+          <input type="text" id="videoUrl" placeholder="https://www.bilibili.com/video/BV...">
+        </div>
+      </details>
+    </section>
+
+    <p class="hint">📷 图片/视频按原样保存，不做压缩；单个文件超过 4MB 时会自动分片上传。</p>
+    <p class="status" id="status"></p>
   </section>
 
-  <p class="hint">📷 图片/视频按原样保存，不做压缩；单个文件超过 4MB 时会自动分片上传。</p>
-  <p class="status" id="status"></p>
+  <!-- ========== 管理 ========== -->
+  <section id="viewManage" style="display:none">
+    <section class="card" id="postListCard">
+      <div id="postList"><div class="empty">加载中…</div></div>
+    </section>
+    <p class="hint">删除会连同配图一起删掉，且不可恢复；改动约 1~3 分钟后生效。</p>
+    <p class="status" id="manageStatus"></p>
+  </section>
 </main>
 
 <div class="modal" id="gate">
@@ -152,8 +207,11 @@
   var $ = function (id) { return document.getElementById(id); };
   var textEl = $("text"), gridEl = $("grid"), fileEl = $("file");
   var publishBtn = $("btnPublish"), statusEl = $("status");
-  var items = []; // {file, name, type, url}
+  var items = [];          // 新选的文件
   var busy = false;
+  var editing = null;      // {slug} 或 null
+  var existingImages = []; // 编辑中的已有图 {name}
+  var pendingDeletes = []; // 待删除的已有图文件名
 
   /* ---------- 登录 ---------- */
   function checkAuth() {
@@ -173,7 +231,7 @@
       body: JSON.stringify({ password: pw })
     }).then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
       .then(function (x) {
-        if (x.ok) { hideGate(); refreshPublish(); }
+        if (x.ok) { hideGate(); refreshPublish(); loadList(); }
         else { $("gateErr").textContent = x.d.error || "密码错误"; }
       }).catch(function () { $("gateErr").textContent = "网络错误"; });
   });
@@ -182,12 +240,36 @@
   });
 
   function refreshPublish() {
-    publishBtn.disabled = busy || (items.length === 0 && !textEl.value.trim() && !$("videoUrl").value.trim());
+    publishBtn.textContent = editing ? "保存修改" : "发布";
+    publishBtn.disabled = busy ||
+      (items.length === 0 && !textEl.value.trim() && !$("videoUrl").value.trim() && !editing);
   }
+
+  /* ---------- 视图切换 ---------- */
+  function switchView(name) {
+    document.querySelectorAll(".tab").forEach(function (t) {
+      t.classList.toggle("on", t.dataset.view === name);
+    });
+    $("viewCompose").style.display = name === "compose" ? "" : "none";
+    $("viewManage").style.display = name === "manage" ? "" : "none";
+    publishBtn.style.display = name === "compose" ? "" : "none";
+    if (name === "manage") loadList();
+    refreshPublish();
+  }
+  document.querySelectorAll(".tab").forEach(function (t) {
+    t.addEventListener("click", function () {
+      if (editing && t.dataset.view === "manage") {
+        if (!confirm("正在修改中，放弃修改并切换？")) return;
+        exitEdit();
+      }
+      switchView(t.dataset.view);
+    });
+  });
 
   /* ---------- 草稿 ---------- */
   var DRAFT = "compose_draft_v1";
   function saveDraft() {
+    if (editing) return;
     try {
       localStorage.setItem(DRAFT, JSON.stringify({
         text: textEl.value,
@@ -217,6 +299,7 @@
       if (it.type.indexOf("video/") === 0) {
         media = document.createElement("video");
         media.src = it.url; media.muted = true; media.playsInline = true;
+        media.setAttribute("controls", "");
       } else {
         media = document.createElement("img");
         media.src = it.url;
@@ -246,6 +329,44 @@
     refreshPublish();
   }
 
+  function renderExisting() {
+    var g = $("existingGrid"), hint = $("existingHint");
+    if (!editing || existingImages.length === 0) {
+      g.style.display = "none"; hint.style.display = "none"; g.innerHTML = "";
+      return;
+    }
+    g.style.display = ""; hint.style.display = "";
+    g.innerHTML = "";
+    existingImages.forEach(function (img, i) {
+      var cell = document.createElement("div");
+      cell.className = "cell";
+      var el = document.createElement("img");
+      el.src = "/images/uploads/" + editing.slug + "/" + img.name;
+      el.loading = "lazy";
+      cell.appendChild(el);
+      var del = document.createElement("button");
+      del.className = "del"; del.type = "button"; del.textContent = "×";
+      del.addEventListener("click", function () {
+        if (!confirm("删除这张图？正文里的引用会一并移除。")) return;
+        removeExisting(img.name, i);
+      });
+      cell.appendChild(del);
+      g.appendChild(cell);
+    });
+  }
+
+  function removeExisting(name, idx) {
+    pendingDeletes.push(name);
+    existingImages.splice(idx, 1);
+    // 从正文里移除该图的所有引用行
+    textEl.value = textEl.value
+      .split("\n")
+      .filter(function (line) { return line.indexOf("/images/uploads/" + editing.slug + "/" + name) < 0; })
+      .join("\n");
+    renderExisting();
+    refreshPublish();
+  }
+
   fileEl.addEventListener("change", function () {
     var files = Array.prototype.slice.call(fileEl.files || []);
     fileEl.value = "";
@@ -256,12 +377,37 @@
     renderGrid();
   });
 
-  /* ---------- 发布 ---------- */
+  /* ---------- 状态 ---------- */
   function setStatus(msg, cls) {
     statusEl.className = "status" + (cls ? " " + cls : "");
     statusEl.innerHTML = msg;
   }
+  function setManageStatus(msg, cls) {
+    var el = $("manageStatus");
+    el.className = "status" + (cls ? " " + cls : "");
+    el.innerHTML = msg;
+  }
 
+  function pollOnline(path) {
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries++;
+      fetch(path, { cache: "no-store" })
+        .then(function (r) {
+          if (r.ok) {
+            clearInterval(timer);
+            setStatus('🎉 已上线：<a href="' + path + '">' + path + "</a>");
+            return;
+          }
+          if (tries >= 40) { clearInterval(timer); setStatus("部署时间较长，稍后可在文章列表查看"); }
+        })
+        .catch(function () {
+          if (tries >= 40) { clearInterval(timer); setStatus("部署时间较长，稍后可在文章列表查看"); }
+        });
+    }, 15000);
+  }
+
+  /* ---------- 上传 ---------- */
   function uploadOne(file, name, onProgress) {
     var total = Math.max(1, Math.ceil(file.size / CHUNK));
     var chain = Promise.resolve([]);
@@ -289,93 +435,217 @@
     return chain.then(function () { return shas; });
   }
 
-  function pollOnline(path) {
-    var tries = 0;
-    var timer = setInterval(function () {
-      tries++;
-      fetch(path, { cache: "no-store" })
-        .then(function (r) {
-          if (r.ok) {
-            clearInterval(timer);
-            setStatus('🎉 已上线：<a href="' + path + '">' + path + "</a>");
-            return;
-          }
-          if (tries >= 40) { clearInterval(timer); setStatus("部署时间较长，稍后可在文章列表查看"); }
-        })
-        .catch(function () {
-          if (tries >= 40) { clearInterval(timer); setStatus("部署时间较长，稍后可在文章列表查看"); }
-        });
-    }, 15000);
-  }
-
-  publishBtn.addEventListener("click", function () {
-    if (busy) return;
-    var text = textEl.value.trim();
-    var videoUrl = $("videoUrl").value.trim();
-    if (!text && items.length === 0 && !videoUrl) return;
-
-    busy = true; publishBtn.disabled = true;
-    setStatus("准备上传…");
-
+  function uploadAll(onProgress) {
     var done = 0;
     var fileMeta = [];
     var chain = Promise.resolve();
-
     items.forEach(function (it) {
       chain = chain.then(function () {
-        setStatus("上传中 " + (done + 1) + "/" + items.length + "：缩略图 " + it.name);
+        onProgress(done + 1, items.length, it.name);
         return uploadOne(it.file, it.name, function (cur, total) {
-          setStatus("上传中 " + (done + 1) + "/" + items.length +
-            "：" + it.name + "（分片 " + cur + "/" + total + "）");
+          onProgress(done + 1, items.length, it.name + "（分片 " + cur + "/" + total + "）");
         }).then(function (shas) {
           fileMeta.push({ name: it.name, type: it.type, chunks: shas });
           done++;
         });
       });
     });
+    return chain.then(function () { return fileMeta; });
+  }
 
-    chain.then(function () {
-      setStatus("写入仓库…");
-      var cats = [];
-      document.querySelectorAll(".chip.on").forEach(function (c) { cats.push(c.dataset.cat); });
-      return fetch("/api/publish", {
+  function resetComposer() {
+    textEl.value = ""; $("title").value = ""; $("videoUrl").value = "";
+    items.forEach(function (it) { URL.revokeObjectURL(it.url); });
+    items = []; pendingDeletes = []; existingImages = [];
+    renderGrid(); renderExisting();
+    document.querySelectorAll(".chip").forEach(function (c) { c.classList.remove("on"); });
+    document.querySelector('.chip[data-cat="动态"]').classList.add("on");
+  }
+
+  /* ---------- 发布 / 保存 ---------- */
+  publishBtn.addEventListener("click", function () {
+    if (busy) return;
+    var text = textEl.value.trim();
+    var videoUrl = $("videoUrl").value.trim();
+    if (!editing && !text && items.length === 0 && !videoUrl) return;
+
+    busy = true; publishBtn.disabled = true;
+    setStatus("准备上传…");
+
+    var cats = [];
+    document.querySelectorAll(".chip.on").forEach(function (c) { cats.push(c.dataset.cat); });
+
+    uploadAll(function (i, n, label) {
+      setStatus("上传中 " + i + "/" + n + "：" + label);
+    }).then(function (fileMeta) {
+      setStatus(editing ? "保存中…" : "写入仓库…");
+      var payload = {
+        title: $("title").value.trim(),
+        categories: cats.length ? cats : ["动态"],
+        files: fileMeta
+      };
+      var url;
+      if (editing) {
+        url = "/api/update";
+        payload.slug = editing.slug;
+        payload.body = text;
+        payload.deleteFiles = pendingDeletes;
+      } else {
+        url = "/api/publish";
+        payload.content = text;
+        payload.videoUrl = videoUrl;
+      }
+      return fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: $("title").value.trim(),
-          content: text,
-          categories: cats.length ? cats : ["动态"],
-          files: fileMeta,
-          videoUrl: videoUrl
-        })
+        body: JSON.stringify(payload)
       }).then(function (r) {
-        return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "发布失败"); return d; });
+        return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "操作失败"); return d; });
       });
     }).then(function (d) {
       localStorage.removeItem(DRAFT);
-      setStatus("✅ 已提交，网站部署中（约 1~3 分钟）…");
-      pollOnline(d.path);
-      // 重置编辑器
-      textEl.value = ""; $("title").value = "";
-      items.forEach(function (it) { URL.revokeObjectURL(it.url); });
-      items = []; renderGrid();
+      if (editing) {
+        setStatus("✅ 修改已保存，约 1~3 分钟后生效");
+        exitEdit();
+      } else {
+        setStatus("✅ 已提交，网站部署中（约 1~3 分钟）…");
+        pollOnline(d.path);
+        resetComposer();
+      }
     }).catch(function (e) {
-      setStatus("❌ " + (e.message || "发布失败，请重试"), "err");
+      setStatus("❌ " + (e.message || "操作失败，请重试"), "err");
     }).then(function () {
       busy = false; refreshPublish();
     });
   });
 
+  /* ---------- 管理列表 ---------- */
+  function loadList() {
+    var box = $("postList");
+    box.innerHTML = '<div class="empty">加载中…</div>';
+    fetch("/index.json", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (list) {
+        if (!list || !list.length) {
+          box.innerHTML = '<div class="empty">还没有文章</div>';
+          return;
+        }
+        box.innerHTML = "";
+        list.forEach(function (p) {
+          var row = document.createElement("div");
+          row.className = "post-item";
+          var info = document.createElement("div");
+          info.className = "post-info";
+          var t = document.createElement("div");
+          t.className = "post-title"; t.textContent = p.title || p.slug;
+          var meta = document.createElement("div");
+          meta.className = "post-meta";
+          meta.textContent = p.date + ((p.categories && p.categories.length) ? " · " + p.categories.join("/") : "");
+          info.appendChild(t); info.appendChild(meta);
+          var acts = document.createElement("div");
+          acts.className = "post-actions";
+          var btnEdit = document.createElement("button");
+          btnEdit.textContent = "编辑";
+          btnEdit.addEventListener("click", function () { startEdit(p.slug, p.title); });
+          var btnDel = document.createElement("button");
+          btnDel.className = "danger"; btnDel.textContent = "删除";
+          btnDel.addEventListener("click", function () { deletePost(p.slug, p.title); });
+          acts.appendChild(btnEdit); acts.appendChild(btnDel);
+          row.appendChild(info); row.appendChild(acts);
+          box.appendChild(row);
+        });
+      })
+      .catch(function () {
+        box.innerHTML = '<div class="empty">列表加载失败（可能正在部署，请稍后下拉刷新）</div>';
+      });
+  }
+
+  function deletePost(slug, title) {
+    if (!confirm("确定删除《" + (title || slug) + "》？\n配图一并删除，且不可恢复。")) return;
+    setManageStatus("删除中…");
+    fetch("/api/delete", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug: slug })
+    }).then(function (r) {
+      return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "删除失败"); return d; });
+    }).then(function () {
+      setManageStatus("✅ 已删除，约 1~3 分钟后生效");
+      loadList();
+    }).catch(function (e) {
+      setManageStatus("❌ " + (e.message || "删除失败"), "err");
+    });
+  }
+
+  /* ---------- 编辑 ---------- */
+  function startEdit(slug, title) {
+    setManageStatus("");
+    fetch("/api/get?slug=" + encodeURIComponent(slug))
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "读取失败"); return d; }); })
+      .then(function (d) {
+        editing = { slug: slug };
+        textEl.value = d.body || "";
+        $("title").value = d.title || "";
+        // 分类 chips
+        document.querySelectorAll(".chip").forEach(function (c) {
+          c.classList.toggle("on", (d.categories || []).indexOf(c.dataset.cat) >= 0);
+        });
+        if (!(d.categories || []).length) {
+          document.querySelector('.chip[data-cat="动态"]').classList.add("on");
+        }
+        // 已有配图
+        pendingDeletes = [];
+        existingImages = [];
+        var re = new RegExp("/images/uploads/" + slug + "/([A-Za-z0-9._\\-]+)", "g");
+        var seen = {}, m;
+        while ((m = re.exec(d.body || "")) !== null) {
+          if (!seen[m[1]]) { seen[m[1]] = true; existingImages.push({ name: m[1] }); }
+        }
+        $("editBanner").classList.add("show");
+        $("editName").textContent = title || slug;
+        switchView("compose");
+        renderExisting();
+        setStatus("");
+        refreshPublish();
+        window.scrollTo(0, 0);
+      })
+      .catch(function (e) {
+        setManageStatus("❌ " + (e.message || "读取失败"), "err");
+      });
+  }
+
+  function exitEdit() {
+    editing = null;
+    pendingDeletes = [];
+    existingImages = [];
+    $("editBanner").classList.remove("show");
+    renderExisting();
+    resetComposer();
+    refreshPublish();
+    setStatus("");
+  }
+  $("btnExitEdit").addEventListener("click", function () {
+    if (textEl.value.trim() && !confirm("放弃这次修改？")) return;
+    exitEdit();
+    loadList();
+    switchView("manage");
+  });
+
   /* ---------- 其它交互 ---------- */
   $("btnCancel").addEventListener("click", function () {
     if (busy) return;
+    if (editing) {
+      if (!confirm("放弃这次修改？")) return;
+      exitEdit();
+      switchView("manage");
+      return;
+    }
     if (textEl.value.trim() || items.length) {
       if (!confirm("放弃这条动态？")) return;
     }
     localStorage.removeItem(DRAFT);
-    textEl.value = ""; $("title").value = ""; $("videoUrl").value = "";
-    items.forEach(function (it) { URL.revokeObjectURL(it.url); });
-    items = []; renderGrid(); setStatus("");
+    resetComposer();
+    setStatus("");
   });
 
   document.querySelectorAll(".chip").forEach(function (c) {
