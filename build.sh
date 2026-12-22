@@ -9,10 +9,19 @@
 
 main() {
 
+  DART_SASS_VERSION=1.93.2
   HUGO_VERSION=0.152.2
 
   # 时区影响文章日期渲染（原来误设为 Europe/Oslo）
   export TZ=Asia/Shanghai
+
+  # Install Dart Sass（Hugo 0.152 移除了 LibSass，主题 SCSS 编译必须用它）
+  echo "Installing Dart Sass ${DART_SASS_VERSION}..."
+  curl -sLJO "https://github.com/sass/dart-sass/releases/download/${DART_SASS_VERSION}/dart-sass-${DART_SASS_VERSION}-linux-x64.tar.gz"
+  mkdir -p "${HOME}/.local"
+  tar -C "${HOME}/.local" -xf "dart-sass-${DART_SASS_VERSION}-linux-x64.tar.gz"
+  rm "dart-sass-${DART_SASS_VERSION}-linux-x64.tar.gz"
+  export PATH="${HOME}/.local/dart-sass:${PATH}"
 
   # Install Hugo (extended)
   echo "Installing Hugo ${HUGO_VERSION}..."
@@ -23,6 +32,7 @@ main() {
   export PATH="${HOME}/.local/hugo:${PATH}"
 
   echo "Verifying installation..."
+  echo Dart Sass: "$(sass --version)"
   echo Hugo: "$(hugo version)"
 
   # Build the site
