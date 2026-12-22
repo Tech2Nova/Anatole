@@ -1,0 +1,16 @@
+# ---- Hugo 构建产物与缓存（不要提交）----
+/public/
+/resources/
+/.hugo_build.lock
+
+# ---- 主题内的缓存与示例内容（不要提交）----
+/themes/anatole/resources/
+/themes/anatole/exampleSite/
+
+# ---- 系统 / 编辑器 ----
+.DS_Store
+Thumbs.db
+*.tmp
+*.bak
+.vscode/
+.idea/
